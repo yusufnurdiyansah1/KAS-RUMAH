@@ -203,7 +203,17 @@ tfoot td{font-weight:700}
 </style>
 </head>
 <body>
-
+<div id="login-screen" style="position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="panel" style="width:min(360px,100%);text-align:center">
+    <h2 style="justify-content:center;margin-bottom:6px">Kas Yusuf &amp; Jesy</h2>
+    <p class="muted" style="margin:0 0 16px">Masukkan kode akses untuk membuka catatan</p>
+    <form id="login-form" style="display:flex;flex-direction:column;gap:10px">
+      <input type="password" id="login-pass" placeholder="Masukkan PIN / Password" required style="text-align:center">
+      <button type="submit" class="btn primary">Masuk</button>
+      <div id="login-err" class="neg" style="font-size:13px;display:none">Kode akses salah!</div>
+    </form>
+  </div>
+</div>
 <div class="top">
   <div class="wrap">
     <div class="bar">
@@ -226,6 +236,27 @@ tfoot td{font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
+  (function(){
+  var KODE_RAHASIA = "123456"; // Ganti dengan PIN atau password yang kamu inginkan
+  var screen = document.getElementById("login-screen");
+
+  // Cek apakah sudah login di sesi browser saat ini
+  if (sessionStorage.getItem("kas_unlocked") === "true") {
+    screen.style.display = "none";
+  }
+
+  document.getElementById("login-form").addEventListener("submit", function(e) {
+    e.preventDefault();
+    var input = document.getElementById("login-pass").value;
+    if (input === KODE_RAHASIA) {
+      sessionStorage.setItem("kas_unlocked", "true");
+      screen.style.display = "none";
+    } else {
+      document.getElementById("login-err").style.display = "block";
+      document.getElementById("login-pass").value = "";
+    }
+  });
+})();
 (function(){
 'use strict';
 var $=function(s,r){return (r||document).querySelector(s);};
