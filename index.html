@@ -203,17 +203,23 @@ tfoot td{font-weight:700}
 </style>
 </head>
 <body>
-<div id="login-screen" style="position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px">
+<!-- Layar Login Firebase Auth -->
+<div id="auth-screen" style="position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px">
   <div class="panel" style="width:min(360px,100%);text-align:center">
     <h2 style="justify-content:center;margin-bottom:6px">Kas Yusuf &amp; Jesy</h2>
-    <p class="muted" style="margin:0 0 16px">Masukkan kode akses untuk membuka catatan</p>
-    <form id="login-form" style="display:flex;flex-direction:column;gap:10px">
-      <input type="password" id="login-pass" placeholder="Masukkan PIN / Password" required style="text-align:center">
-      <button type="submit" class="btn primary">Masuk</button>
-      <div id="login-err" class="neg" style="font-size:13px;display:none">Kode akses salah!</div>
+    <p class="muted" style="margin:0 0 16px">Login menggunakan akun terdaftar</p>
+    <form id="auth-form" style="display:flex;flex-direction:column;gap:10px">
+      <input type="email" id="auth-email" placeholder="Email" required>
+      <input type="password" id="auth-pass" placeholder="Password" required>
+      <button type="submit" class="btn primary" id="auth-btn">Masuk</button>
+      <div id="auth-err" class="neg" style="font-size:13px;display:none"></div>
     </form>
   </div>
 </div>
+
+<div class="top">
+  <div class="wrap">
+    <button type="button" id="logout-btn" class="btn" style="display:none">Keluar</button>
 <div class="top">
   <div class="wrap">
     <div class="bar">
@@ -236,14 +242,8 @@ tfoot td{font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
-  (function(){
-  var KODE_RAHASIA = "123456"; // Ganti dengan PIN atau password yang kamu inginkan
-  var screen = document.getElementById("login-screen");
-
-  // Cek apakah sudah login di sesi browser saat ini
-  if (sessionStorage.getItem("kas_unlocked") === "true") {
-    screen.style.display = "none";
-  }
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  
 
   document.getElementById("login-form").addEventListener("submit", function(e) {
     e.preventDefault();
@@ -773,6 +773,85 @@ window.addEventListener('hashchange',function(){route();render();window.scrollTo
 
   try {
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    <!-- Pastikan baris SDK Auth ini sudah ada -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
+<script>
+  // Inisialisasi layanan Auth (pastikan firebase.initializeApp sudah dipanggil di atasnya)
+  const auth = firebase.auth();
+
+  // Ambil referensi elemen HTML
+  const authScreen = document.getElementById('auth-screen');
+  const authForm = document.getElementById('auth-form');
+  const authEmail = document.getElementById('auth-email');
+  const authPass = document.getElementById('auth-pass');
+  const authBtn = document.getElementById('auth-btn');
+  const authErr = document.getElementById('auth-err');
+  const logoutBtn = document.getElementById('logout-btn');
+
+  // 1. Cek status login secara real-time
+  auth.onAuthStateChanged((user) => {
+    if (user) {
+      // User berhasil login: sembunyikan layar login & tampilkan tombol logout
+      authScreen.style.display = 'none';
+      if (logoutBtn) logoutBtn.style.display = 'inline-block';
+      authForm.reset();
+      authErr.style.display = 'none';
+
+      // Jalankan fungsi muat data kas Anda di sini (jika ada), contoh:
+      // loadDataKas();
+    } else {
+      // User belum login / sudah logout: tampilkan kembali layar login
+      authScreen.style.display = 'flex';
+      if (logoutBtn) logoutBtn.style.display = 'none';
+    }
+  });
+
+  // 2. Proses submit form login (Email & Password)
+  authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const email = authEmail.value.trim();
+    const password = authPass.value;
+
+    // Ubah state tombol saat memproses
+    authBtn.disabled = true;
+    authBtn.textContent = 'Memproses...';
+    authErr.style.display = 'none';
+
+    try {
+      await auth.signInWithEmailAndPassword(email, password);
+      // Jika berhasil, onAuthStateChanged di atas akan otomatis menutup #auth-screen
+    } catch (error) {
+      // Terjemahkan pesan error umum dari Firebase
+      let pesanError = 'Login gagal. Periksa kembali email dan password.';
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+        pesanError = 'Email atau password salah.';
+      } else if (error.code === 'auth/too-many-requests') {
+        pesanError = 'Terlalu banyak percobaan gagal. Coba lagi beberapa saat.';
+      } else if (error.code === 'auth/network-request-failed') {
+        pesanError = 'Koneksi internet bermasalah.';
+      }
+
+      authErr.textContent = pesanError;
+      authErr.style.display = 'block';
+    } finally {
+      authBtn.disabled = false;
+      authBtn.textContent = 'Masuk';
+    }
+  });
+
+  // 3. Proses tombol Logout
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      try {
+        await auth.signOut();
+      } catch (error) {
+        alert('Gagal keluar: ' + error.message);
+      }
+    });
+  }
+</script>
   } catch(e) {
     S.err = 'Konfigurasi Firebase salah'; S.loading = false; render(); return;
   }
