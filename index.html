@@ -229,6 +229,14 @@ tfoot td{font-weight:700}
 .linkbtn{background:none;border:0;color:var(--accent);font-weight:600;padding:4px;font-size:13px}
 #boot{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:600}
 
+.lbl{font-weight:600;font-size:13px}
+.phprev{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.phprev img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--surface-2)}
+.phacts{display:flex;flex-direction:column;gap:6px}
+.phbtns{display:flex;gap:8px;flex-wrap:wrap}
+.overlay.lb{z-index:60;align-items:center;flex-direction:column;justify-content:center;gap:12px;background:rgba(0,0,0,.88);padding:56px 12px 12px}
+.lb img{display:none;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.lbmsg{color:#fff;font-weight:600}
 @media print{
   .top,.btn,#toast,.tabs{display:none!important}
   body{background:#fff}
@@ -282,6 +290,7 @@ tfoot td{font-weight:700}
 <div class="wrap" id="bannerbox"></div>
 <main class="wrap" id="view" role="tabpanel" aria-live="off"><div class="skel"></div></main>
 <div id="modal"></div>
+<div id="lightbox"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <!-- Firebase SDK -->
@@ -331,7 +340,9 @@ var toastTimer=0,lastFocus=null,searchTimer=0;
 /* ---------- helpers ---------- */
 var catColor=function(c){for(var i=0;i<BUDGET.length;i++)if(BUDGET[i].cat===c)return BUDGET[i].color;return c===INV?'var(--invest)':'var(--in)';};
 var net=function(t){return t.kind==='in'?t.amount-t.fee:t.amount+t.fee;};
-var noEv=function(t){return !t.evidence;};
+var hasEv=function(t){return !!(t.evidence||t.photo);};
+var noEv=function(t){return !hasEv(t);};
+var MAXPH=800000;
 var parseMoney=function(s){return Number(String(s==null?'':s).replace(/[^\d]/g,''))||0;};
 var setHtml=function(el,h){if(el&&el.__h!==h){el.innerHTML=h;el.__h=h;}};
 function toast(msg){var el=$('#toast');el.textContent=msg;el.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('on');},3600);}
@@ -339,7 +350,7 @@ function cleanTx(id,d){
   if(!d||(d.kind!=='in'&&d.kind!=='out')||typeof d.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.date))return null;
   return {id:id,kind:d.kind,date:d.date,desc:String(d.desc||''),cat:String(d.cat||''),
     amount:Number(d.amount)||0,fee:Number(d.fee)||0,by:String(d.by||''),forWho:String(d.forWho||''),
-    note:String(d.note||''),evidence:String(d.evidence||''),createdAt:String(d.createdAt||'')};
+    note:String(d.note||''),evidence:String(d.evidence||''),photo:String(d.photo||''),createdAt:String(d.createdAt||'')};
 }
 function cleanHold(id,d){
   if(!d||typeof d.ticker!=='string')return null;
@@ -419,7 +430,7 @@ function empty(title,msg,btn){
 function txRow(t,showDate){
   var isIn=t.kind==='in';
   var who=isIn?'Diterima '+esc(t.by):(t.forWho&&t.forWho!==t.by?esc(t.by)+' bayar untuk '+esc(t.forWho):'Dibayar '+esc(t.by));
-  var ev=t.evidence?(/^https:\/\//i.test(t.evidence)?'<span class="ev"><a href="'+esc(t.evidence)+'" target="_blank" rel="noopener noreferrer">Bukti ↗</a></span>':'<span class="ev" title="'+esc(t.evidence)+'">✓ Bukti</span>'):'<span class="ev no">Tanpa bukti</span>';
+  var ev=t.photo?'<span class="ev"><button type="button" class="linkbtn" data-act="photo" data-id="'+esc(t.id)+'" aria-label="Lihat foto bukti">📷 Foto</button></span>':t.evidence?(/^https:\/\//i.test(t.evidence)?'<span class="ev"><a href="'+esc(t.evidence)+'" target="_blank" rel="noopener noreferrer">Bukti ↗</a></span>':'<span class="ev" title="'+esc(t.evidence)+'">✓ Bukti</span>'):'<span class="ev no">Tanpa bukti</span>';
   return '<div class="tx'+(S.canWrite?'':' ro')+'" role="'+(S.canWrite?'button':'row')+'" '+(S.canWrite?'tabindex="0" data-act="edit" data-id="'+esc(t.id)+'"':'')+'>'+
     '<div class="desc">'+esc(t.desc)+(t.note?'<small>'+esc(t.note)+'</small>':'')+'</div>'+
     '<div class="amt '+t.kind+'">'+(isIn?'+':'−')+idr(net(t)).replace('−','')+'</div>'+
@@ -528,8 +539,8 @@ function txFiltered(){
     if(f.kind&&t.kind!==f.kind)return false;
     if(f.cat&&t.cat!==f.cat)return false;
     if(f.who&&t.by!==f.who&&t.forWho!==f.who)return false;
-    if(f.ev==='none'&&t.evidence)return false;
-    if(f.ev==='has'&&!t.evidence)return false;
+    if(f.ev==='none'&&hasEv(t))return false;
+    if(f.ev==='has'&&!hasEv(t))return false;
     if(q&&(t.desc+' '+t.note+' '+t.cat+' '+t.by+' '+t.forWho).toLowerCase().indexOf(q)<0)return false;
     return true;
   });
@@ -683,7 +694,7 @@ function openTx(id){
   if(!lastFocus)lastFocus=document.activeElement;
   M={type:'tx',id:id||null,ref:null,saving:false,kind:t?t.kind:'out',date:t?t.date:ymd(new Date()),desc:t?t.desc:'',cat:t?t.cat:'',
     by:t?t.by:(last&&last.by)||'Jesy',forWho:t?t.forWho:'',forTouched:!!t,amount:t?t.amount:0,fee:t?t.fee:0,
-    evidence:t?t.evidence:'',note:t?t.note:'',errs:[],armed:false};
+    evidence:t?t.evidence:'',photo:t?t.photo:'',newPhoto:'',rmPhoto:false,photoBusy:false,note:t?t.note:'',errs:[],armed:false};
   if(!M.forWho)M.forWho=M.by;
   paintModal();
 }
@@ -711,13 +722,13 @@ function paintModal(){
     '<div class="field"><label for="f-by">'+(out?'Dibayar oleh':'Diterima oleh')+'</label><select id="f-by">'+fieldOpts(byList,M.by)+'</select></div>'+
     (out?'<div class="field"><label for="f-for">Untuk siapa</label><select id="f-for">'+fieldOpts(['Yusuf','Jesy','Bersama'],M.forWho)+'</select><span class="hint">Otomatis sama dengan pembayar.</span></div>':'')+
     '<div class="field"><label for="f-fee">'+(out?'Admin / pajak / ongkir':'Potongan pajak / admin')+' (Rp)</label><input type="text" inputmode="numeric" id="f-fee" autocomplete="off" placeholder="0" value="'+(M.fee?nf.format(M.fee):'')+'"></div>'+
-    '<div class="field full"><label for="f-ev">Bukti <span class="muted" style="font-weight:400">(opsional)</span></label><input type="text" id="f-ev" placeholder="Tempel link https:// atau nama file" value="'+esc(M.evidence)+'"></div>'+
+    '<div class="field full"><span class="lbl">Bukti foto <span class="muted" style="font-weight:400">(opsional)</span></span><div id="phbox"></div></div>'+
     '<div class="field full"><label for="f-note">Catatan <span class="muted" style="font-weight:400">(opsional)</span></label><input type="text" id="f-note" value="'+esc(M.note)+'"></div>'+
     '<div class="preview"><span>Nominal tercatat <span class="muted">('+(out?'jumlah + admin':'jumlah − potongan')+')</span></span><b id="pv"></b></div>'+
     '<div class="errs" id="errs" role="alert"></div></div>'+
     '<div class="actions">'+(M.id?'<button type="button" class="btn danger left" data-act="del">Hapus</button>':'')+
       '<button type="button" class="btn" data-act="close">Batal</button>'+(M.id?'':'<button type="submit" class="btn" data-act="saveagain">Simpan &amp; tambah lagi</button>')+'<button type="submit" class="btn primary" data-act="save">Simpan</button></div></form></div>';
-  updatePreview();
+  updatePreview();paintPhotoBox();
   var f=$(M.id?'#f-desc':'#f-amt');if(f&&!window.matchMedia('(pointer:coarse)').matches)f.focus();
 }
 function updatePreview(){
@@ -732,8 +743,7 @@ function validateTx(){
   if(!M.by)e.push('Pilih siapa yang '+(M.kind==='out'?'membayar.':'menerima.'));
   if(!(M.amount>0))e.push('Isi jumlah lebih dari 0.');
   if(M.kind==='in'&&M.fee>M.amount)e.push('Potongan tidak boleh lebih besar dari jumlah.');
-  var ev=M.evidence.trim();
-  if(/^[a-z][a-z0-9+.-]*:/i.test(ev)&&!/^https:\/\//i.test(ev))e.push('Link bukti harus diawali https://');
+  if(M.photoBusy)e.push('Tunggu foto selesai diproses.');
   return e;
 }
 async function saveTx(again){
@@ -742,18 +752,26 @@ async function saveTx(again){
   var el=$('#errs');
   if(M.errs.length){el.textContent=M.errs.join(' ');return;}
   var doc={kind:M.kind,date:M.date,desc:M.desc.trim(),cat:M.cat,amount:M.amount,fee:M.fee,by:M.by,
-    forWho:M.kind==='out'?M.forWho:'',note:M.note.trim(),evidence:M.evidence.trim(),createdAt:new Date().toISOString()};
+    forWho:M.kind==='out'?M.forWho:'',note:M.note.trim(),evidence:M.evidence||'',photo:'',createdAt:new Date().toISOString()};
   if(M.id){var old=S.tx.find(function(x){return x.id===M.id;});if(old&&old.createdAt)doc.createdAt=old.createdAt;}
   if(!M.ref)M.ref=M.id?S.db.doc('tx/'+M.id):S.db.collection('tx').doc();
-  var ref=M.ref;
+  var ref=M.ref,newPh=M.newPhoto,rmPh=M.rmPhoto;
+  doc.photo=newPh?ref.id:(rmPh?'':M.photo);
+  delete photoCache[ref.id];
   M.saving=true;lockForm(true);
-  var ok=await persist(function(){return ref.set(doc);},M.id?'Perubahan disimpan':'Transaksi tersimpan');
+  var ok=await persist(function(){
+    var b=S.db.batch(),pr=S.db.doc('bukti/'+ref.id);
+    b.set(ref,doc);
+    if(newPh)b.set(pr,{data:newPh,createdAt:doc.createdAt});
+    else if(rmPh)b.delete(pr);
+    return b.commit();
+  },M.id?'Perubahan disimpan':'Transaksi tersimpan');
   if(!M)return;
   M.saving=false;
   if(!ok){lockForm(false);return;}
   var keep={kind:M.kind,by:M.by,date:M.date};
   if(again&&!M.id){
-    M={type:'tx',id:null,ref:null,saving:false,kind:keep.kind,date:keep.date,desc:'',cat:'',by:keep.by,forWho:keep.by,forTouched:false,amount:0,fee:0,evidence:'',note:'',errs:[],armed:false};
+    M={type:'tx',id:null,ref:null,saving:false,kind:keep.kind,date:keep.date,desc:'',cat:'',by:keep.by,forWho:keep.by,forTouched:false,amount:0,fee:0,evidence:'',photo:'',newPhoto:'',rmPhoto:false,photoBusy:false,note:'',errs:[],armed:false};
     paintModal();
   }else{M=null;paintModal();}
 }
@@ -761,7 +779,8 @@ async function delTx(){
   if(!M||M.saving)return;
   if(!M.armed){M.armed=true;var b=$('[data-act="del"]');b.textContent='Yakin hapus?';b.classList.add('armed');setTimeout(function(){if(M&&M.armed){M.armed=false;var x=$('[data-act="del"]');if(x){x.textContent='Hapus';x.classList.remove('armed');}}},4000);return;}
   var id=M.id;M.saving=true;lockForm(true);
-  var ok=await persist(function(){return S.db.doc('tx/'+id).delete();},'Transaksi dihapus');
+  delete photoCache[id];
+  var ok=await persist(function(){var b=S.db.batch();b.delete(S.db.doc('tx/'+id));b.delete(S.db.doc('bukti/'+id));return b.commit();},'Transaksi dihapus');
   if(!M)return;
   M.saving=false;
   if(ok){M=null;paintModal();}else lockForm(false);
@@ -819,11 +838,89 @@ async function delHold(){
   if(ok){M=null;paintModal();}else lockForm(false);
 }
 
+/* ---------- foto bukti ---------- */
+var photoCache={},lbFocus=null;
+function loadImg(file){
+  return new Promise(function(res,rej){
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){URL.revokeObjectURL(u);res(im);};
+    im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('img'));};
+    im.src=u;
+  });
+}
+async function compressImage(file){
+  var im=await loadImg(file);
+  var w=im.naturalWidth,h=im.naturalHeight;
+  if(!w||!h)throw new Error('img');
+  var sc=Math.min(1,1280/Math.max(w,h)),out='';
+  for(var i=0;i<5;i++){
+    var cw=Math.max(1,Math.round(w*sc)),ch=Math.max(1,Math.round(h*sc)),c=document.createElement('canvas');
+    c.width=cw;c.height=ch;
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cw,ch);x.drawImage(im,0,0,cw,ch);
+    out=c.toDataURL('image/jpeg',i<2?0.75:0.6);
+    if(out.length<=MAXPH)break;
+    sc*=0.75;
+  }
+  if(out.length>MAXPH)throw new Error('big');
+  return out;
+}
+function getPhoto(id){
+  if(!id)return Promise.resolve('');
+  if(photoCache[id])return Promise.resolve(photoCache[id]);
+  return S.db.doc('bukti/'+id).get().then(function(s){
+    var d=s.exists?String(s.data().data||''):'';
+    if(d.indexOf('data:image/')===0){photoCache[id]=d;return d;}
+    return '';
+  }).catch(function(){return '';});
+}
+function paintPhotoBox(){
+  var box=$('#phbox');if(!box||!M||M.type==='hold')return;
+  var has=!!(M.newPhoto||(M.photo&&!M.rmPhoto)),h='';
+  if(M.photoBusy)h+='<div class="muted" style="margin-bottom:8px">Memproses foto…</div>';
+  else if(has)h+='<div class="phprev"><img id="phimg" alt="Pratinjau foto bukti"'+(M.newPhoto?' src="'+M.newPhoto+'"':'')+'><div class="phacts"><button type="button" class="btn sm" data-act="phview">Perbesar</button><button type="button" class="btn sm danger" data-act="phrm">Hapus foto</button></div></div>';
+  h+='<div class="phbtns"><button type="button" class="btn sm" data-act="phcam">📷 '+(has?'Ganti dengan kamera':'Ambil foto')+'</button><button type="button" class="btn sm" data-act="phgal">🖼 '+(has?'Ganti dari galeri':'Pilih dari galeri')+'</button></div>'+
+    '<input type="file" id="f-cam" accept="image/*" capture="environment" hidden><input type="file" id="f-gal" accept="image/*" hidden>'+
+    '<span class="hint">Foto dikecilkan otomatis agar hemat kuota dan ruang simpan.</span>';
+  if(M.evidence)h+='<span class="hint">Bukti lama (teks/link): '+esc(M.evidence)+'</span>';
+  box.innerHTML=h;
+  if(has&&!M.newPhoto){var id=M.photo;getPhoto(id).then(function(src){var im=$('#phimg');if(im&&src&&M&&M.photo===id)im.src=src;});}
+}
+async function handlePhoto(inp){
+  var file=inp.files&&inp.files[0];inp.value='';
+  if(!file||!M)return;
+  if(!/^image\//.test(file.type)){toast('File harus berupa gambar.');return;}
+  var cur=M;cur.photoBusy=true;paintPhotoBox();
+  try{
+    var d=await compressImage(file);
+    if(M===cur){cur.newPhoto=d;cur.rmPhoto=false;}
+  }catch(e){toast(e&&e.message==='big'?'Foto terlalu besar, coba foto lain.':'Foto tidak bisa dibaca. Coba format JPG atau PNG.');}
+  cur.photoBusy=false;
+  if(M===cur)paintPhotoBox();
+}
+function lbOpen(){var l=$('#lightbox');return !!(l&&l.firstChild);}
+function showLightbox(p){
+  var l=$('#lightbox');lbFocus=document.activeElement;document.body.style.overflow='hidden';
+  l.innerHTML='<div class="overlay lb" data-act="lbclose" role="dialog" aria-modal="true" aria-label="Foto bukti"><button type="button" class="btn" data-act="lbx" style="position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px">Tutup</button><img id="lbimg" alt="Foto bukti transaksi"><div id="lbmsg" class="lbmsg">Memuat foto…</div></div>';
+  var x=$('[data-act="lbx"]');if(x)x.focus();
+  p.then(function(src){
+    if(!lbOpen())return;
+    var im=$('#lbimg'),msg=$('#lbmsg');
+    if(src){im.onload=function(){im.style.display='block';msg.style.display='none';};im.src=src;}
+    else msg.textContent='Foto tidak ditemukan atau belum tersinkron.';
+  });
+}
+function closeLightbox(){
+  $('#lightbox').innerHTML='';
+  if(!M)document.body.style.overflow='';
+  if(lbFocus&&document.contains(lbFocus)){try{lbFocus.focus();}catch(e){}}
+  lbFocus=null;
+}
+
 /* ---------- ekspor ---------- */
 function exportCsv(){
   var cell=function(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
   var rows=[['Tanggal','Jenis','Keterangan','Kategori / Sumber','Jumlah','Admin / Potongan','Nominal','Dibayar / Diterima oleh','Untuk','Catatan','Bukti']];
-  txFiltered().slice().reverse().forEach(function(t){rows.push([t.date,t.kind==='in'?'Pemasukan':'Pengeluaran',t.desc,t.cat,t.amount,t.fee,net(t),t.by,t.forWho,t.note,t.evidence]);});
+  txFiltered().slice().reverse().forEach(function(t){rows.push([t.date,t.kind==='in'?'Pemasukan':'Pengeluaran',t.desc,t.cat,t.amount,t.fee,net(t),t.by,t.forWho,t.note,t.photo?'Foto terlampir':t.evidence]);});
   var csv='\uFEFF'+rows.map(function(r){return r.map(cell).join(',');}).join('\r\n');
   download('transaksi-'+ymd(new Date())+'.csv',new Blob([csv],{type:'text/csv;charset=utf-8;'}));
   toast('File CSV diunduh');
@@ -857,9 +954,18 @@ document.addEventListener('click',function(e){
   if(a==='hadd'){if(S.canWrite)openHold();return;}
   if(a==='hedit'){if(S.canWrite)openHold(el.dataset.id);return;}
   if(a==='hdel'){delHold();return;}
+  if(a==='photo'){var tp=S.tx.find(function(x){return x.id===el.dataset.id;});if(tp&&tp.photo)showLightbox(getPhoto(tp.photo));return;}
+  if(a==='lbclose'){if(e.target===el)closeLightbox();return;}
+  if(a==='lbx'){closeLightbox();return;}
+  if(a==='phcam'){var c1=$('#f-cam');if(c1)c1.click();return;}
+  if(a==='phgal'){var c2=$('#f-gal');if(c2)c2.click();return;}
+  if(a==='phview'){if(M)showLightbox(M.newPhoto?Promise.resolve(M.newPhoto):getPhoto(M.photo));return;}
+  if(a==='phrm'){if(M){M.newPhoto='';M.rmPhoto=true;paintPhotoBox();}return;}
 });
 document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&lbOpen()){closeLightbox();return;}
   if(e.key==='Escape'&&M&&!M.saving){M=null;paintModal();return;}
+  if(e.key==='Tab'&&lbOpen()){e.preventDefault();var xb=$('[data-act="lbx"]');if(xb)xb.focus();return;}
   if(e.key==='Tab'&&M){trapTab(e);return;}
   var t=e.target;if(!t||!t.matches)return;
   if(e.key==='Enter'||e.key===' '){
@@ -889,7 +995,6 @@ document.addEventListener('input',function(e){
       if(m){if(!M.cat)M.cat=m.cat;M.by=m.by;if(m.kind==='out'&&!M.forTouched)M.forWho=m.forWho||m.by;if(!M.amount){M.amount=m.amount;}M.fee=m.fee;paintModal();var n=$('#f-desc');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}}}
   }
   else if(id==='f-amt'||id==='f-fee'){var v=parseMoney(t.value);t.value=v?nf.format(v):'';if(id==='f-amt')M.amount=v;else M.fee=v;updatePreview();}
-  else if(id==='f-ev')M.evidence=t.value;
   else if(id==='f-note')M.note=t.value;
   else if(id==='h-tk')M.ticker=t.value;
   else if(id==='h-qty'){M.qty=t.value;holdAutoInvested();}
@@ -898,6 +1003,7 @@ document.addEventListener('input',function(e){
 document.addEventListener('change',function(e){
   var t=e.target,id=t.id;
   if(id==='msel'){pickMonth(t.value);return;}
+  if(id==='f-cam'||id==='f-gal'){handlePhoto(t);return;}
   if(id==='fkind'||id==='fcat'||id==='fwho'||id==='fev'){S.f[{fkind:'kind',fcat:'cat',fwho:'who',fev:'ev'}[id]]=t.value;S.limit=PAGE;paintList();return;}
   if(id==='fall'){S.f.all=t.checked;S.limit=PAGE;S.mounted=null;render();return;}
   if(t.dataset&&t.dataset.price){
