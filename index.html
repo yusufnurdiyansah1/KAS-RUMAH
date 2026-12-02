@@ -203,6 +203,7 @@ tfoot td{font-weight:700}
 </style>
 </head>
 <body>
+<body>
 <!-- Layar Login Firebase Auth -->
 <div id="auth-screen" style="position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px">
   <div class="panel" style="width:min(360px,100%);text-align:center">
@@ -219,10 +220,6 @@ tfoot td{font-weight:700}
 
 <div class="top">
   <div class="wrap">
-    <button type="button" id="logout-btn" class="btn" style="display:none">Keluar</button>
-    <div class="bar">
-      <div class="top">
-  <div class="wrap">
     <div class="bar">
       <div class="brand">
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="16" r="9" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="20" cy="16" r="9" fill="none" stroke="var(--c2)" stroke-width="3"/></svg>
@@ -235,41 +232,16 @@ tfoot td{font-weight:700}
     <nav class="tabs" id="tabs" role="tablist" aria-label="Bagian aplikasi"></nav>
   </div>
 </div>
-      <div class="brand">
-        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="16" r="9" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="20" cy="16" r="9" fill="none" stroke="var(--c2)" stroke-width="3"/></svg>
-        <div><h1>Kas Yusuf &amp; Jesy</h1><small>Pembagian 60 / 20 / 20</small></div>
-      </div>
-      <span id="monthbox"></span>
-      <span id="addbox"></span>
-    </div>
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Bagian aplikasi"></nav>
-  </div>
-</div>
 <main class="wrap" id="view"><div class="empty">Memuat data bersama…</div></main>
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<!-- Firebase SDK dimuat sebelum script aplikasi -->
+<!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 
 <script>
-(function(){'use strict';
-  // ... kode aplikasi utama Anda tetap di sini ...
-  
-  document.getElementById("login-form").addEventListener("submit", function(e) {
-    e.preventDefault();
-    var input = document.getElementById("login-pass").value;
-    if (input === KODE_RAHASIA) {
-      sessionStorage.setItem("kas_unlocked", "true");
-      screen.style.display = "none";
-    } else {
-      document.getElementById("login-err").style.display = "block";
-      document.getElementById("login-pass").value = "";
-    }
-  });
-})();
 (function(){
 'use strict';
 var $=function(s,r){return (r||document).querySelector(s);};
@@ -732,6 +704,7 @@ document.addEventListener('keydown',function(e){
   if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.tx[data-act="edit"]')){e.preventDefault();openTx(e.target.dataset.id);}
 });
 document.addEventListener('submit',function(e){
+  if(e.target.id==='auth-form')return;
   e.preventDefault();
   if(e.target.id==='txform')saveTx(e.submitter&&e.submitter.dataset.act==='saveagain');
   if(e.target.id==='hform')saveHold();
@@ -772,7 +745,7 @@ document.addEventListener('change',function(e){
 function route(){var h=location.hash.slice(1);var n=TABS.some(function(t){return t[0]===h;})?h:'ringkasan';if(n!==S.tab)S.mounted=null;S.tab=n;}
 window.addEventListener('hashchange',function(){route();render();window.scrollTo(0,0);});
 
-/* ---------- data ---------- */
+/* ---------- data & auth ---------- */
 (function init(){
   route();render();
   var firebaseConfig = {
@@ -786,66 +759,80 @@ window.addEventListener('hashchange',function(){route();render();window.scrollTo
 
   try {
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-    <!-- Pastikan baris SDK Auth ini sudah ada -->
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  } catch(e) {
+    S.err = 'Konfigurasi Firebase salah'; S.loading = false; render(); return;
+  }
 
-<script>
-  // Inisialisasi layanan Auth (pastikan firebase.initializeApp sudah dipanggil di atasnya)
-  const auth = firebase.auth();
+  var auth = firebase.auth();
+  var db = firebase.firestore();
+  S.db = db;
+  S.canWrite = true;
 
-  // Ambil referensi elemen HTML
-  const authScreen = document.getElementById('auth-screen');
-  const authForm = document.getElementById('auth-form');
-  const authEmail = document.getElementById('auth-email');
-  const authPass = document.getElementById('auth-pass');
-  const authBtn = document.getElementById('auth-btn');
-  const authErr = document.getElementById('auth-err');
-  const logoutBtn = document.getElementById('logout-btn');
+  var authScreen = document.getElementById('auth-screen');
+  var authForm = document.getElementById('auth-form');
+  var authEmail = document.getElementById('auth-email');
+  var authPass = document.getElementById('auth-pass');
+  var authBtn = document.getElementById('auth-btn');
+  var authErr = document.getElementById('auth-err');
+  var logoutBtn = document.getElementById('logout-btn');
+  var dataStarted = false;
 
-  // 1. Cek status login secara real-time
-  auth.onAuthStateChanged((user) => {
-    if (user) {
-      // User berhasil login: sembunyikan layar login & tampilkan tombol logout
+  function startListeners(){
+    if(dataStarted) return;
+    dataStarted = true;
+    var timer = setTimeout(function(){if(S.loading){S.loading=false;S.slow=true;render();}},10000);
+    var got = {tx:false,hold:false};
+    var onErr = function(e){clearTimeout(timer);S.err=(e&&e.code)||'unavailable';S.loading=false;render();};
+    var done = function(k,fresh){got[k]=true;if(got.tx&&got.hold)S.loading=false;if(fresh){clearTimeout(timer);S.slow=false;}render();};
+
+    db.collection('tx').onSnapshot(function(snap){
+      S.tx = snap.docs.map(function(d){return cleanTx(d.id,d.data());}).filter(Boolean)
+        .sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(a.createdAt<b.createdAt?1:a.createdAt>b.createdAt?-1:0);});
+      done('tx',!snap.metadata.fromCache);
+    },onErr);
+
+    db.collection('holdings').onSnapshot(function(snap){
+      S.hold = snap.docs.map(function(d){return cleanHold(d.id,d.data());}).filter(Boolean);
+      done('hold',!snap.metadata.fromCache);
+    },onErr);
+  }
+
+  auth.onAuthStateChanged(function(user){
+    if(user){
       authScreen.style.display = 'none';
-      if (logoutBtn) logoutBtn.style.display = 'inline-block';
+      if(logoutBtn) logoutBtn.style.display = 'inline-block';
       authForm.reset();
       authErr.style.display = 'none';
-
-      // Jalankan fungsi muat data kas Anda di sini (jika ada), contoh:
-      // loadDataKas();
+      S.err = '';
+      startListeners();
     } else {
-      // User belum login / sudah logout: tampilkan kembali layar login
       authScreen.style.display = 'flex';
-      if (logoutBtn) logoutBtn.style.display = 'none';
+      if(logoutBtn) logoutBtn.style.display = 'none';
     }
   });
 
-  // 2. Proses submit form login (Email & Password)
-  authForm.addEventListener('submit', async (e) => {
+  authForm.addEventListener('submit', async function(e){
     e.preventDefault();
+    var email = authEmail.value.trim();
+    var password = authPass.value;
 
-    const email = authEmail.value.trim();
-    const password = authPass.value;
-
-    // Ubah state tombol saat memproses
     authBtn.disabled = true;
     authBtn.textContent = 'Memproses...';
     authErr.style.display = 'none';
 
     try {
       await auth.signInWithEmailAndPassword(email, password);
-      // Jika berhasil, onAuthStateChanged di atas akan otomatis menutup #auth-screen
     } catch (error) {
-      // Terjemahkan pesan error umum dari Firebase
-      let pesanError = 'Login gagal. Periksa kembali email dan password.';
+      var pesanError = 'Login gagal (' + (error.code || 'error') + ').';
       if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         pesanError = 'Email atau password salah.';
       } else if (error.code === 'auth/too-many-requests') {
         pesanError = 'Terlalu banyak percobaan gagal. Coba lagi beberapa saat.';
       } else if (error.code === 'auth/network-request-failed') {
         pesanError = 'Koneksi internet bermasalah.';
+      } else if (error.code === 'auth/unauthorized-domain') {
+        pesanError = 'Domain belum diizinkan di Firebase Console.';
       }
-
       authErr.textContent = pesanError;
       authErr.style.display = 'block';
     } finally {
@@ -854,9 +841,8 @@ window.addEventListener('hashchange',function(){route();render();window.scrollTo
     }
   });
 
-  // 3. Proses tombol Logout
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
+  if(logoutBtn){
+    logoutBtn.addEventListener('click', async function(){
       try {
         await auth.signOut();
       } catch (error) {
@@ -864,32 +850,9 @@ window.addEventListener('hashchange',function(){route();render();window.scrollTo
       }
     });
   }
-</script>
-  } catch(e) {
-    S.err = 'Konfigurasi Firebase salah'; S.loading = false; render(); return;
-  }
-
-  var db = firebase.firestore();
-  S.db = db;
-  S.canWrite = true;
-
-  var timer = setTimeout(function(){if(S.loading){S.loading=false;S.slow=true;render();}},10000);
-  var got = {tx:false,hold:false};
-  var onErr = function(e){clearTimeout(timer);S.err=(e&&e.code)||'unavailable';S.loading=false;render();};
-  var done = function(k,fresh){got[k]=true;if(got.tx&&got.hold)S.loading=false;if(fresh){clearTimeout(timer);S.slow=false;}render();};
-
-  db.collection('tx').onSnapshot(function(snap){
-    S.tx = snap.docs.map(function(d){return cleanTx(d.id,d.data());}).filter(Boolean)
-      .sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(a.createdAt<b.createdAt?1:a.createdAt>b.createdAt?-1:0);});
-    done('tx',!snap.metadata.fromCache);
-  },onErr);
-
-  db.collection('holdings').onSnapshot(function(snap){
-    S.hold = snap.docs.map(function(d){return cleanHold(d.id,d.data());}).filter(Boolean);
-    done('hold',!snap.metadata.fromCache);
-  },onErr);
 })();
 })();
 </script>
 </body>
+</html>
 </html>
