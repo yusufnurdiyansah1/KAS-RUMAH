@@ -203,7 +203,6 @@ tfoot td{font-weight:700}
 </style>
 </head>
 <body>
-<body>
 <!-- Layar Login Firebase Auth -->
 <div id="auth-screen" style="position:fixed;inset:0;z-index:999;background:linear-gradient(rgba(12,19,17,0.55),rgba(12,19,17,0.55)),url('IMG_8522_20261115_192557_3600.jpeg') center/cover no-repeat;display:flex;align-items:center;justify-content:center;padding:16px">
   <div class="panel" style="width:min(360px,100%);text-align:center">
@@ -264,6 +263,7 @@ var pad=function(n){return n<10?'0'+n:''+n;};
 var ymd=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
 var ym=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1);};
 var mLabel=function(m){var p=m.split('-');return MON[+p[1]-1]+' '+p[0];};
+var mLabel=function(m){ if(m==='all')return 'Semua bulan'; var p=m.split('-'); return MON[+p[1]-1]+' '+p[0]; };
 var mShort=function(m){var p=m.split('-');return MON[+p[1]-1].slice(0,3)+' '+p[0].slice(2);};
 var dLabel=function(s){var p=s.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]);return DAY[d.getDay()]+', '+(+p[2])+' '+MON[+p[1]-1]+' '+p[0];};
 var dShort=function(s){var p=s.split('-');return (+p[2])+' '+MON[+p[1]-1].slice(0,3)+' '+p[0];};
@@ -316,8 +316,9 @@ function calc(list){
   return r;
 }
 function monthsList(){
-  var s={};S.tx.forEach(function(t){s[t.date.slice(0,7)]=1;});s[ym(new Date())]=1;s[S.month]=1;
-  return Object.keys(s).sort().reverse();
+  var s={};S.tx.forEach(function(t){s[t.date.slice(0,7)]=1;});s[ym(new Date())]=1;
+  if(S.month!=='all')s[S.month]=1;
+  return ['all'].concat(Object.keys(s).sort().reverse());
 }
 function wallet(){
   var w={};PEOPLE.concat(['Bersama']).forEach(function(p){w[p]={in:0,out:0,inv:0};});
@@ -427,21 +428,23 @@ function walletHtml(c){
 
 /* ---------- tabs ---------- */
 function vRingkasan(){
-  var mt=S.tx.filter(function(t){return t.date.slice(0,7)===S.month;}),c=calc(mt),all=calc(S.tx);
+  var isAll=S.month==='all';
+  var mt=isAll?S.tx:S.tx.filter(function(t){return t.date.slice(0,7)===S.month;});
+  var c=calc(mt),all=calc(S.tx);
   var miss=S.tx.filter(noEv).length,sel=c.inc-c.out,saldo=all.inc-all.out,saldoAll=all.inc+all.invIn-all.out;
-  var bud=S.period==='all'?budget('all'):budget(S.month);
+  var bud=(S.period==='all'||isAll)?budget('all'):budget(S.month);
   var recent=S.tx.slice(0,6);
   return (S.tx.length===0&&!S.loading?'<section class="panel">'+empty('Belum ada transaksi','Catat pemasukan atau pengeluaran pertama, ringkasan akan terisi otomatis.','Catat transaksi')+'</section>':'')+
   '<section class="kpis" aria-label="Ringkasan '+esc(mLabel(S.month))+'">'+
     '<div class="kpi"><div class="l">Pemasukan · '+esc(mLabel(S.month))+'</div><div class="v">'+idr(c.inc)+'</div><div class="s">+ '+idr(c.invIn)+' dana investasi</div></div>'+
     '<div class="kpi"><div class="l">Pengeluaran</div><div class="v">'+idr(c.out)+'</div><div class="s">'+mt.filter(function(t){return t.kind==='out';}).length+' transaksi</div></div>'+
-    '<div class="kpi"><div class="l">Selisih bulan ini</div><div class="v '+(sel<0?'neg':'pos')+'">'+idr(sel)+'</div><div class="s">pemasukan dikurangi pengeluaran</div></div>'+
+    '<div class="kpi"><div class="l">'+(isAll?'Selisih keseluruhan':'Selisih bulan ini')+'</div><div class="v '+(sel<0?'neg':'pos')+'">'+idr(sel)+'</div><div class="s">pemasukan dikurangi pengeluaran</div></div>'+
     '<div class="kpi"><div class="l">Saldo kas (semua bulan)</div><div class="v">'+idr(saldo)+'</div><div class="s">'+idr(saldoAll)+' termasuk investasi</div></div>'+
   '</section>'+
   (miss?'<button class="notice" data-act="noev"><span aria-hidden="true">⚠</span><span>'+miss+' transaksi belum punya bukti. Buka daftar untuk melengkapinya.</span></button>':'')+
   '<div class="grid2"><section class="panel"><h2>Arus kas <small>6 bulan terakhir</small></h2>'+flowChart()+'</section>'+
     '<section class="panel"><h2>Pengeluaran per kategori <small>'+esc(mLabel(S.month))+'</small></h2>'+catBreak(c)+'</section></div>'+
-  '<div class="grid2"><section class="panel"><h2>Anggaran 60 / 20 / 20 '+periodToggle()+'</h2>'+bud.rows.map(budgetRow).join('')+investRow(bud,S.period)+'</section>'+
+  '<div class="grid2"><section class="panel"><h2>Anggaran 60 / 20 / 20 '+periodToggle()+'</h2>'+bud.rows.map(budgetRow).join('')+investRow(bud,isAll?'all':S.period)+'</section>'+
     '<section class="panel"><h2>Dompet</h2>'+walletHtml(c)+'</section></div>'+
   '<section class="panel"><h2>Transaksi terbaru <button class="btn sm" data-act="goto" data-v="transaksi">Lihat semua</button></h2>'+
     (recent.length?recent.map(function(t){return txRow(t,true);}).join(''):empty('Belum ada transaksi','Transaksi terbaru tampil di sini.'))+'</section>';
@@ -450,7 +453,7 @@ function vRingkasan(){
 function txFiltered(){
   var f=S.f,q=f.q.trim().toLowerCase();
   return S.tx.filter(function(t){
-    if(!f.all&&t.date.slice(0,7)!==S.month)return false;
+    if(!f.all && S.month!=='all' && t.date.slice(0,7)!==S.month)return false;
     if(f.kind&&t.kind!==f.kind)return false;
     if(f.cat&&t.cat!==f.cat)return false;
     if(f.who&&t.by!==f.who&&t.forWho!==f.who)return false;
@@ -489,7 +492,7 @@ function paintList(){
 }
 
 function vAnggaran(){
-  var b=S.period==='all'?budget('all'):budget(S.month),c=b.c;
+var b=(S.period==='all'||S.month==='all')?budget('all'):budget(S.month),c=b.c;
   var ms=Object.keys(S.tx.reduce(function(o,t){o[t.date.slice(0,7)]=1;return o;},{})).sort();
   var tb=ms.map(function(m){
     var x=calc(S.tx.filter(function(t){return t.date.slice(0,7)===m;}));
@@ -862,5 +865,4 @@ window.addEventListener('hashchange',function(){route();render();window.scrollTo
 })();
 </script>
 </body>
-</html>
 </html>
