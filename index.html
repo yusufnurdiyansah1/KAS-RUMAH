@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"> 
 <meta name="description" content="Pencatatan keuangan rumah tangga Yusuf & Jesy: kas, anggaran 60/20/20, dan investasi.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0E6B58" id="meta-theme">
@@ -14,6 +14,50 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E6B58'/%3E%3Cpath d='M7 16L16 8l9 8v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 25v-9z' fill='none' stroke='%23FFFFFF' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='18.5' r='3' fill='%23E6B45C'/%3E%3C/svg%3E">
 <style>
+/* Ubah ukuran dasar agar lebih nyaman dibaca */
+html, body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+  html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem; /* Setara 16px */
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Penyesuaian khusus saat dibuka di layar HP */
+@media (max-width: 600px) {
+  html {
+    font-size: 17px; /* Membesarkan seluruh skala jika menggunakan rem */
+  }
+  .brand h1 {
+    font-size: 19px;
+  }
+  .kpi .v {
+    font-size: 24px;
+  }
+  .kpi .l, .kpi .s, .tx .meta, .bnum {
+    font-size: 13.5px; /* Memperbesar teks keterangan yang tadinya 12.5px */
+  }
+  .tab {
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+  .btn {
+    padding: 10px 16px;
+    min-height: 44px; /* Ukuran ideal sentuhan jari di HP */
+    font-size: 15px;
+  }
+}
 :root{
   color-scheme:light;
   --bg:#F3F6F5; --surface:#FFFFFF; --surface-2:#E9EFED; --ink:#13201C; --muted:#586964; --line:#D8E1DE;
@@ -95,7 +139,7 @@ main{padding-block:16px 40px;display:flex;flex-direction:column;gap:16px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
 .panel > h2{margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .panel > h2 small{font-weight:500;color:var(--muted);font-size:12.5px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+@media (max-width: 600px) { .kpis {vgrid-template-columns: 1fr; /* 1 kolom penuh agar angka saldo besar dan jelas */ }.panel { padding: 14px;} .wrap { padding-left: 12px; padding-right: 12px; } } .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .kpi{background:var(--surface);padding:14px 16px;min-width:0}
 .kpi .l{color:var(--muted);font-size:12.5px;font-weight:500}
 .kpi .v{font-family:var(--font-display);font-size:22px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
