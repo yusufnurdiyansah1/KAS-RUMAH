@@ -1,0 +1,16 @@
+{
+  "name": "Kas Yusuf & Jesy",
+  "short_name": "Kas Rumah",
+  "description": "Pencatatan keuangan rumah tangga Yusuf & Jesy",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F6F5",
+  "theme_color": "#0E6B58",
+  "lang": "id",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
