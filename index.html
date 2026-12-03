@@ -341,7 +341,7 @@ var TABS=[['ringkasan','Ringkasan'],['transaksi','Transaksi'],['anggaran','Angga
 var PAL=['var(--c1)','var(--c2)','var(--c3)','var(--out)','var(--in)','var(--warn)'];
 var PAGE=60;
 
-var S={tx:[],hold:[],tab:'ringkasan',month:ym(new Date()),period:'all',
+var S={tx:[],hold:[],tab:'ringkasan',month:ym(new Date()),period:'month',
   f:{kind:'',cat:'',who:'',ev:'',q:'',all:false},limit:PAGE,
   loading:true,slow:false,err:'',noDb:false,canWrite:true,db:null,mounted:null,offline:!navigator.onLine};
 var M=null;
@@ -459,7 +459,7 @@ function investRow(inv,period){
   var pill=t.pl<0?['Rugi','bad']:t.pl>0?['Untung','ok']:['Impas','neutral'];
   var masuk=period==='all'?t.invIn:inv.c.invIn;
   return '<div class="brow"><div class="bhead"><span class="bn"><i style="background:var(--invest)"></i>Investasi <small>di luar 60/20/20</small></span><span class="pill '+pill[1]+'">'+pill[0]+'</span></div>'+
-    '<div class="bnum"><span>Dana masuk <b>'+idr(masuk)+'</b></span>'+(period==='all'?'<span>Tertanam '+idr(t.inv)+'</span><span>Saldo <b>'+idr(t.saldo)+'</b></span><span>P/L '+pctTxt(t.plp)+'</span>':'<span>Tertanam dan P/L dihitung sejak awal</span>')+'</div></div>';
+    '<div class="bnum"><span>Dana masuk'+(period==='all'?'':' bulan ini')+' <b>'+idr(masuk)+'</b></span><span>Tertanam <b>'+idr(t.inv)+'</b></span><span>Nilai aset <b>'+idr(t.val)+'</b></span><span>P/L <b class="'+(t.pl<0?'neg':'')+'">'+idr(t.pl)+'</b> ('+pctTxt(t.plp)+')</span></div></div>';
 }
 function periodToggle(){
   return '<span class="seg" role="group" aria-label="Periode anggaran"><button data-act="period" data-v="all" aria-pressed="'+(S.period==='all')+'">Sejak awal</button><button data-act="period" data-v="month" aria-pressed="'+(S.period==='month')+'">'+esc(mLabel(S.month))+'</button></span>';
@@ -662,9 +662,9 @@ function stepMonth(dir){
   var i=l.indexOf(S.month);if(i<0)return;
   var j=i+(dir<0?1:-1);
   if(j<0||j>=l.length)return;
-  S.month=l[j];S.limit=PAGE;S.mounted=null;render();
+  S.month=l[j];S.period='month';S.limit=PAGE;S.mounted=null;render();
 }
-function pickMonth(m){S.month=m;S.limit=PAGE;S.mounted=null;render();}
+function pickMonth(m){S.month=m;S.period='month';S.limit=PAGE;S.mounted=null;render();}
 
 /* ---------- modal: umum ---------- */
 function fieldOpts(list,cur){return list.map(function(o){return '<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+'</option>';}).join('');}
