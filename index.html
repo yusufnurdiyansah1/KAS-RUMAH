@@ -300,6 +300,7 @@ tfoot td{font-weight:700}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 
 <script>
+if ('serviceWorker' in navigator) {cnavigator.serviceWorker.register('sw.js');}
 (function(){
 'use strict';
 var $=function(s,r){return (r||document).querySelector(s);};
