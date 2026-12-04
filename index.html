@@ -234,7 +234,7 @@ tfoot td{font-weight:700}
   body::after{ content:""; position:fixed; inset:-20px;
   z-index:-1; background:url('Kh2owTwiznt10JyGqs7XVlJjKXuplzPIM4WQ8CfP.jpg') center/cover no-repeat;
   filter:blur(7px);
-  opacity:0.29; /* Atur tingkat kejelasan foto (0.15 - 0.35) */ pointer-events:none;
+  opacity:0.35; /* Atur tingkat kejelasan foto (0.15 - 0.35) */ pointer-events:none;
 }
 .authscreen.hasimg{background-image:linear-gradient(rgba(12,19,17,.55),rgba(12,19,17,.55)),url('IMG_8522_20261115_192557_3600.jpeg')}
 .pw{position:relative}
@@ -655,10 +655,20 @@ function paintBanner(){
 }
 function render(){
   paintBanner();
+/* SESUDAH */
   var ml=monthsList().filter(function(m){return m!=='all';}),mi=ml.indexOf(S.month);
+  var isAll=S.month==='all';
+  var curY=isAll?String(new Date().getFullYear()):S.month.split('-')[0];
+  var curM=isAll?'':S.month.split('-')[1];
+  var years={};ml.forEach(function(m){years[m.split('-')[0]]=1;});years[String(new Date().getFullYear())]=1;
+  var yList=Object.keys(years).sort().reverse();
+  var mOpts='<option value="all"'+(isAll?' selected':'')+'>Semua bulan</option>'+
+    MON.map(function(nm,idx){var v=pad(idx+1);return '<option value="'+v+'"'+(!isAll&&v===curM?' selected':'')+'>'+esc(nm)+'</option>';}).join('');
+  var yOpts=yList.map(function(y){return '<option value="'+y+'"'+(y===curY?' selected':'')+'>'+y+'</option>';}).join('');
   setHtml($('#monthbox'),
     '<button type="button" class="btn sm icon" data-act="mprev" aria-label="Bulan sebelumnya"'+((mi<0||mi>=ml.length-1)?' disabled':'')+'>‹</button>'+
-    '<select id="msel" aria-label="Bulan dilihat">'+monthsList().map(function(m){return '<option value="'+m+'"'+(m===S.month?' selected':'')+'>'+esc(mLabel(m))+'</option>';}).join('')+'</select>'+
+    '<select id="msel-m" aria-label="Bulan dilihat">'+mOpts+'</select>'+
+    '<select id="msel-y" aria-label="Tahun dilihat"'+(isAll?' disabled':'')+'>'+yOpts+'</select>'+
     '<button type="button" class="btn sm icon" data-act="mnext" aria-label="Bulan berikutnya"'+((mi<=0)?' disabled':'')+'>›</button>');
   setHtml($('#netbox'),S.offline?'<span class="pill warn" title="Perubahan disimpan di perangkat dan disinkronkan saat online">Offline</span>':'');
   setHtml($('#addbox'),S.canWrite?'<button class="btn primary sm" data-act="add">+ Catat transaksi</button>':'<span class="pill neutral">Hanya lihat</span>');
@@ -1024,7 +1034,17 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('change',function(e){
   var t=e.target,id=t.id;
-  if(id==='msel'){pickMonth(t.value);return;}
+  /* SESUDAH */
+  if(id==='msel-m'){
+    if(t.value==='all'){pickMonth('all');return;}
+    var y=$('#msel-y')?$('#msel-y').value:String(new Date().getFullYear());
+    pickMonth(y+'-'+t.value);return;
+  }
+  if(id==='msel-y'){
+    var m=$('#msel-m')?$('#msel-m').value:pad(new Date().getMonth()+1);
+    if(m==='all')m=pad(new Date().getMonth()+1);
+    pickMonth(t.value+'-'+m);return;
+  }
   if(id==='f-cam'||id==='f-gal'){handlePhoto(t);return;}
   if(id==='fkind'||id==='fcat'||id==='fwho'||id==='fev'){S.f[{fkind:'kind',fcat:'cat',fwho:'who',fev:'ev'}[id]]=t.value;S.limit=PAGE;paintList();return;}
   if(id==='fall'){S.f.all=t.checked;S.limit=PAGE;S.mounted=null;render();return;}
